@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="sw" data-theme="dark">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Deriv Over/Under" />
+    <meta name="theme-color" content="#0b1210" />
+    <meta name="color-scheme" content="dark light" />
+    <title>Deriv • 1HZ100V • Over/Under Predictor</title>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest">
+    </script>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+    <div class="dashboard">
+
+        <!-- ===== HEADER ===== -->
+        <header>
+            <div class="header-left">
+                <i data-lucide="activity" size="18" class="logo-icon"></i>
+                <h1>Deriv <span>•</span> <span class="symbol-badge">1HZ100V</span></h1>
+            </div>
+            <div class="header-right">
+                <button class="nav-btn active" onclick="switchView('main-view', this)">
+                    <i data-lucide="gauge" size="13"></i> Over/Under
+                </button>
+                <div id="statusBadge" class="status-badge">
+                    <span class="dot"></span>
+                    <span data-i18n="connecting">Connecting…</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- ===== VIEW: MAIN ===== -->
+        <div id="main-view" class="view active">
+
+            <!-- Price Display -->
+            <div class="price-display">
+                <div>
+                    <div class="label" data-i18n="current_price">Current Price</div>
+                    <div id="livePrice" class="price">0.00</div>
+                </div>
+                <div class="meta">
+                    <span class="tick-count" id="tickCount">0 ticks</span>
+                <span class="window-control"><span data-i18n="window_label">Window</span><input id="windowInput" type="number" min="1" max="1000" value="1000" inputmode="numeric" aria-label="Calculation window"></span>
+                    <span style="color:var(--text-muted);">|</span>
+                    <span id="lastMoveLabel" style="color:var(--text-secondary);">Δ: 0.00</span>
+                </div>
+            </div>
+
+            <div class="stats-strip" id="statsSummary" aria-live="polite">
+                <span>Mean: 0.00</span>
+                <span>SD: 0.00</span>
+                <span>χ²: 0.00</span>
+                <span>r1: 0.00</span>
+                <span>High/Low: 0% / 0%</span>
+                <span>Even/Odd: 0% / 0%</span>
+            </div>
+
+            <div class="chart-switcher" role="tablist" aria-label="Chart selector">
+                <button id="showBothBtn" class="active" type="button" role="tab" data-chart="both">Both</button>
+                <button id="engineToggleBtn" type="button" role="tab" data-chart="signals" aria-expanded="false">Signals</button>
+                <button id="analysisToggleBtn" type="button" role="tab" data-chart="analysis" aria-expanded="false">Advanced Analysis</button>
+                <button id="resultsDashboardBtn" type="button" role="tab" data-chart="results" aria-expanded="false">Results</button>
+                <button id="askHoriBtn" type="button" role="tab" data-chart="ask-hori" aria-expanded="false">Ask Hori</button>
+                <button id="askHoriResultsBtn" type="button" role="tab" data-chart="ask-hori-results" aria-expanded="false">Ask Hori Results</button>
+                <button id="inMathBtn" type="button" role="tab" data-chart="in-math" aria-expanded="false">In Math</button>
+                <button id="inMathResultsBtn" type="button" role="tab" data-chart="in-math-results" aria-expanded="false">In Math Results</button>
+            </div>
+
+            <!-- Over / Under Grid -->
+            <div id="ouContainer" class="ou-container">
+
+                <!-- OVER -->
+                <div id="overCard" class="ou-card over-card">
+                    <div class="ou-header">
+                        <h2 data-i18n="over_title">Over</h2>
+                        <span class="chart-legend"><span class="legend-swatch"></span><span data-i18n="over_title">Over</span><span class="chart-average"><span data-i18n="avg_digit">Wastani</span> <span id="avgDigitOver">0.00</span></span><span class="avg-value" id="avgUp">0.00</span></span>
+                    </div>
+                    <div class="bars-wrap" id="overBars"></div>
+                    <div class="num-grid" id="overGrid"></div>
+                </div>
+
+                <!-- UNDER -->
+                <div id="underCard" class="ou-card under-card">
+                    <div class="ou-header">
+                        <h2 data-i18n="under_title">Under</h2>
+                        <span class="chart-legend"><span class="legend-swatch"></span><span data-i18n="under_title">Under</span><span class="chart-average"><span data-i18n="avg_digit">Wastani</span> <span id="avgDigitUnder">0.00</span></span><span class="avg-value" id="avgDown">0.00</span></span>
+                    </div>
+                    <div class="bars-wrap" id="underBars"></div>
+                    <div class="num-grid" id="underGrid"></div>
+                </div>
+
+            </div>
+
+            <section class="advanced-analysis" id="advancedAnalysis" aria-labelledby="advancedTitle" hidden>
+                <div class="advanced-heading">
+                    <div>
+                        <h2 id="advancedTitle">Advanced Analysis</h2>
+                        <p>Markov transition probabilities and tick dynamics</p>
+                    </div>
+                    <span class="matrix-current" id="matrixCurrent">Current digit: -</span>
+                </div>
+                <div class="matrix-scroll">
+                    <table class="transition-matrix" id="transitionMatrix">
+                        <caption>P(next digit | current digit)</caption>
+                    </table>
+                </div>
+                <div class="advanced-metrics" id="advancedMetrics" aria-live="polite"></div>
+            </section>
+
+            <section class="prediction-engine" id="predictionEngine" aria-labelledby="engineTitle" hidden>
+                <div class="engine-heading">
+                    <div>
+                        <h2 id="engineTitle">Dynamic Digit Prediction Engine</h2>
+                        <p>Calibrated ensemble with honest signal gating</p>
+                    </div>
+                    <div class="engine-actions">
+                        <span id="signalCount">0 records</span>
+                    </div>
+                    <div class="engine-status">
+                        <span id="engineRegime">REGIME: -</span>
+                        <strong id="engineSignal">NO SIGNAL</strong>
+                    </div>
+                </div>
+                <div class="engine-meta" id="engineMeta">Current digit: - · Sample: 0 ticks</div>
+                <div class="prediction-list" id="predictionList"></div>
+                <div class="engine-metrics" id="engineMetrics"></div>
+            </section>
+
+            <section class="results-dashboard" id="resultsDashboard" aria-labelledby="resultsTitle" hidden>
+                <div class="results-toolbar">
+                    <div>
+                        <h2 id="resultsTitle">Signal Results</h2>
+                        <span>Latest 10 settled signal results (FIFO)</span>
+                    </div>
+                    <div class="results-toolbar-actions">
+                        <label class="duration-control" for="resultTickDuration">
+                            <span>Tick duration</span>
+                            <select id="resultTickDuration" aria-label="Result tick duration">
+                                <option value="1">1 tick</option>
+                                <option value="2">2 ticks</option>
+                                <option value="3">3 ticks</option>
+                                <option value="5">5 ticks</option>
+                                <option value="10">10 ticks</option>
+                                <option value="20">20 ticks</option>
+                            </select>
+                        </label>
+                        <button id="clearResultsBtn" type="button">Clear Results</button>
+                        <button id="exportSignalsBtn" type="button">Export CSV</button>
+                    </div>
+                </div>
+                <div class="results-summary" id="resultsSummary"></div>
+                <div class="results-table-wrap">
+                    <table class="results-table" id="resultsTable">
+                        <caption>Recent settled signals</caption>
+                    </table>
+                </div>
+            </section>
+
+            <section class="ask-hori-dashboard" id="askHoriDashboard" aria-labelledby="askHoriTitle" hidden>
+                <div class="ask-hori-heading">
+                    <div>
+                        <h2 id="askHoriTitle">Ask Hori</h2>
+                        <p>Adaptive Markov and dynamic tick analysis</p>
+                    </div>
+                    <span class="ask-hori-badge" id="askHoriState">WAITING FOR DATA</span>
+                </div>
+                <div class="ask-hori-signal" id="askHoriSignal">NO SIGNAL</div>
+                <div class="ask-hori-summary" id="askHoriSummary"></div>
+                <div class="ask-hori-grid">
+                    <div class="ask-hori-panel">
+                        <h3>Signal reasoning</h3>
+                        <div class="ask-hori-reasoning" id="askHoriReasoning"></div>
+                    </div>
+                    <div class="ask-hori-panel">
+                        <h3>Dynamic probability windows</h3>
+                        <div class="ask-hori-windows" id="askHoriWindows"></div>
+                    </div>
+                </div>
+                <div class="ask-hori-footnote">Analysis only. Probability is an estimate, not a guarantee of the next tick.</div>
+            </section>
+
+            <section class="results-dashboard ask-hori-results-dashboard" id="askHoriResultsDashboard" aria-labelledby="askHoriResultsTitle" hidden>
+                <div class="results-toolbar">
+                    <div>
+                        <h2 id="askHoriResultsTitle">Ask Hori Results</h2>
+                        <span>Latest 10 Ask Hori signal results (FIFO)</span>
+                    </div>
+                    <div class="results-toolbar-actions">
+                        <button id="clearAskHoriResultsBtn" type="button">Clear Results</button>
+                        <button id="exportAskHoriResultsBtn" type="button">Export CSV</button>
+                    </div>
+                </div>
+                <div class="results-summary" id="askHoriResultsSummary"></div>
+                <div class="strength-breakdown" id="askHoriStrengthBreakdown"></div>
+                <div class="results-table-wrap">
+                    <table class="results-table" id="askHoriResultsTable">
+                        <caption>Recent settled Ask Hori signals</caption>
+                    </table>
+                </div>
+            </section>
+
+            <section class="in-math-dashboard" id="inMathDashboard" aria-labelledby="inMathTitle" hidden>
+                <div class="ask-hori-heading">
+                    <div>
+                        <h2 id="inMathTitle">In Math</h2>
+                        <p>Digit Differ engine: predict the digit to avoid</p>
+                    </div>
+                    <span class="ask-hori-badge" id="inMathState">WAITING FOR DATA</span>
+                </div>
+                <div class="in-math-signal" id="inMathSignal">NO SIGNAL</div>
+                <div class="ask-hori-summary" id="inMathSummary"></div>
+                <div class="ask-hori-grid">
+                    <div class="ask-hori-panel">
+                        <h3>Differ reasoning</h3>
+                        <div class="ask-hori-reasoning" id="inMathReasoning"></div>
+                    </div>
+                    <div class="ask-hori-panel">
+                        <h3>Dynamic differ windows</h3>
+                        <div class="ask-hori-windows" id="inMathWindows"></div>
+                    </div>
+                </div>
+                <div class="ask-hori-footnote">Baseline Differ is 90%. Edge and walk-forward results are estimates, not guarantees.</div>
+            </section>
+
+            <section class="results-dashboard in-math-results-dashboard" id="inMathResultsDashboard" aria-labelledby="inMathResultsTitle" hidden>
+                <div class="results-toolbar">
+                    <div>
+                        <h2 id="inMathResultsTitle">In Math Results</h2>
+                        <span>Latest 10 Digit Differ results (FIFO)</span>
+                    </div>
+                    <div class="results-toolbar-actions">
+                        <button id="clearInMathResultsBtn" type="button">Clear Results</button>
+                        <button id="exportInMathResultsBtn" type="button">Export CSV</button>
+                    </div>
+                </div>
+                <div class="results-summary" id="inMathResultsSummary"></div>
+                <div class="results-table-wrap">
+                    <table class="results-table" id="inMathResultsTable">
+                        <caption>Recent settled In Math signals</caption>
+                    </table>
+                </div>
+            </section>
+        </div>
+
+        <!-- ===== VIEW: SETTINGS ===== -->
+        <div id="settings-view" class="view">
+            <div class="settings-card">
+                <h3>⚙️ Settings</h3>
+
+                <div class="settings-row">
+                    <div class="label-group">
+                        <strong data-i18n="theme_label">Theme</strong>
+                        <small data-i18n="theme_sub">Light / Dark</small>
+                    </div>
+                    <button class="theme-toggle" id="themeBtn" onclick="toggleTheme()">🌙 Dark</button>
+                </div>
+
+                <div class="settings-row">
+                    <div class="label-group">
+                        <strong data-i18n="lang_label">Language</strong>
+                        <small data-i18n="lang_sub">Kiswahili / English</small>
+                    </div>
+                    <button class="lang-toggle" id="langBtn" onclick="toggleLanguage()">🇹🇿 Kiswahili</button>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- ================================================================
+    JAVASCRIPT
+    ================================================================ -->
+    <script src="app.js"></script>
+
+</body>
+</html>
